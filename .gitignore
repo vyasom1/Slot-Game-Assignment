@@ -17,7 +17,9 @@
 /[Ll]ibrary/
 /[Tt]emp/
 /[Oo]bj/
-/[Bb]uild/
+# Build output stays ignored except the WebGL build, which is committed on purpose.
+/[Bb]uild/*
+!/[Bb]uild/WebGL/
 /[Bb]uilds/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
