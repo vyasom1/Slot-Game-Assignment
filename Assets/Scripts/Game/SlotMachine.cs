@@ -68,17 +68,19 @@ namespace SlotGame
         }
 
         /// <summary>
-        /// Draws three independent weighted symbols, deducts the bet once, and
-        /// awards the payout once if all three symbols match.
+        /// Draws three independent weighted symbols, then atomically applies the
+        /// bet and any payout once. The wallet is only changed after the payout
+        /// has been calculated and the resulting balance is known to fit.
         /// </summary>
         /// <exception cref="ArgumentOutOfRangeException">The bet is not positive.</exception>
         /// <exception cref="InvalidOperationException">The wallet cannot cover the bet.</exception>
+        /// <exception cref="OverflowException">The payout or resulting balance would overflow.</exception>
         public SpinResult Spin(int bet)
         {
             if (bet <= 0)
                 throw new ArgumentOutOfRangeException(nameof(bet), "Bet must be greater than zero.");
 
-            if (!wallet.TryPlaceBet(bet))
+            if (!wallet.CanAfford(bet))
                 throw new InvalidOperationException($"Not enough credits for a bet of {bet}.");
 
             var reels = new SlotSymbol[SpinResult.ReelCount];
@@ -87,10 +89,12 @@ namespace SlotGame
 
             // Single payline: every reel must resolve to the same configured symbol.
             SlotSymbol winningSymbol = reels.All(symbol => symbol.Id == reels[0].Id) ? reels[0] : null;
+
+            // Calculate the payout before touching the wallet so overflow cannot strand a deducted bet.
             int payout = winningSymbol == null ? 0 : checked(bet * winningSymbol.PayoutMultiplier);
 
-            if (payout > 0)
-                wallet.AddPayout(payout);
+            // One atomic wallet update applies the bet deduction and payout together.
+            wallet.ApplySpin(bet, payout);
 
             return new SpinResult(reels, bet, payout, winningSymbol);
         }

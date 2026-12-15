@@ -48,5 +48,28 @@ namespace SlotGame
 
             Credits = checked(Credits + payout);
         }
+
+        /// <summary>
+        /// Atomically applies one spin's bet and payout. Validation and the
+        /// complete checked calculation happen before <see cref="Credits"/> is
+        /// assigned, so any exception leaves the balance untouched.
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">The bet is not positive or the payout is negative.</exception>
+        /// <exception cref="InvalidOperationException">The wallet cannot cover the bet.</exception>
+        /// <exception cref="OverflowException">The resulting balance would overflow.</exception>
+        public void ApplySpin(int bet, int payout)
+        {
+            if (bet <= 0)
+                throw new ArgumentOutOfRangeException(nameof(bet), "Bet must be greater than zero.");
+
+            if (payout < 0)
+                throw new ArgumentOutOfRangeException(nameof(payout), "Payout cannot be negative.");
+
+            if (Credits < bet)
+                throw new InvalidOperationException($"Not enough credits for a bet of {bet}.");
+
+            // The assignment only happens after the whole checked expression succeeds.
+            Credits = checked(Credits - bet + payout);
+        }
     }
 }
