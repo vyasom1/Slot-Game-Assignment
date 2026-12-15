@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using SlotGame.Audio;
 
 namespace SlotGame.UI
 {
@@ -34,9 +35,25 @@ namespace SlotGame.UI
         [SerializeField] private Button betMinusButton;
         [SerializeField] private Button betPlusButton;
         [SerializeField] private Button resetButton;
+        [SerializeField] private Button leverButton;
         [SerializeField] private PaytableView paytable;
         [SerializeField] private Color statusColor = Color.white;
         [SerializeField] private Color winColor = new Color(0.96f, 0.77f, 0.26f);
+
+        [Header("Audio")]
+        [SerializeField] private AudioController audioController;
+
+        [Header("Start Overlay")]
+        [SerializeField] private GameObject startOverlay;
+        [SerializeField] private Button playButton;
+
+        [Header("Lever")]
+        [Tooltip("Cabinet image whose sprite is swapped during the lever pull animation.")]
+        [SerializeField] private Image cabinetImage;
+        [Tooltip("Idle cabinet frame (supplied slot-machine1 artwork).")]
+        [SerializeField] private Sprite cabinetIdle;
+        [Tooltip("Lever pull sequence frames (supplied slot-machine2/3/4 artwork), shown in order.")]
+        [SerializeField] private Sprite[] leverFrames;
 
         private Wallet wallet;
         private SlotMachine machine;
@@ -44,6 +61,7 @@ namespace SlotGame.UI
         private bool spinning;
         private SpinResult lastResult;
         private Coroutine pulseRoutine;
+        private Coroutine leverRoutine;
 
         /// <summary>True while the reels are animating towards a result.</summary>
         public bool IsSpinning => spinning;
@@ -117,6 +135,8 @@ namespace SlotGame.UI
                 betPlusButton.onClick.AddListener(delegate { ChangeBet(1); });
             if (resetButton != null)
                 resetButton.onClick.AddListener(ResetDemo);
+            if (leverButton != null)
+                leverButton.onClick.AddListener(Spin);
 
             UpdateDisplays();
             SetStatus(StatusPlaceYourBet, statusColor);
@@ -143,6 +163,9 @@ namespace SlotGame.UI
             RefreshControls(); // disable spin, bet controls and reset immediately
             SetStatus(StatusSpinning, statusColor);
 
+            audioController?.PlayUIClick();
+            audioController?.PlaySpinLoop();
+
             SpinResult result;
             try
             {
@@ -154,12 +177,14 @@ namespace SlotGame.UI
                 spinning = false;
                 RefreshControls();
                 SetStatus(StatusPlaceYourBet, statusColor);
+                audioController?.StopSpinLoop();
                 Debug.LogException(ex, this);
                 return;
             }
 
             lastResult = result;
             StartCoroutine(SpinRoutine(result));
+            StartCoroutine(LeverPullRoutine());
         }
 
         /// <summary>Restores the configured starting state (enabled only while idle).</summary>
@@ -167,6 +192,9 @@ namespace SlotGame.UI
         {
             if (spinning)
                 return;
+
+            audioController?.StopSpinLoop();
+            audioController?.PlayUIClick();
 
             wallet = new Wallet(config.StartingCredits);
             machine = new SlotMachine(config.Symbols, wallet);
@@ -186,6 +214,14 @@ namespace SlotGame.UI
                 statusText.rectTransform.localScale = Vector3.one;
             }
 
+            if (leverRoutine != null)
+            {
+                StopCoroutine(leverRoutine);
+                leverRoutine = null;
+            }
+            if (cabinetImage != null && cabinetIdle != null)
+                cabinetImage.sprite = cabinetIdle;
+
             UpdateDisplays();
             SetStatus(StatusPlaceYourBet, statusColor);
             RefreshControls();
@@ -202,17 +238,24 @@ namespace SlotGame.UI
                 remaining++;
                 ReelView reel = reels[i];
                 int index = i;
-                reel.PlaySpin(result.Reels[index], config, index * config.ReelStagger, delegate { remaining--; });
+                reel.PlaySpin(result.Reels[index], config, index * config.ReelStagger, delegate
+                {
+                    audioController?.PlayStopTick();
+                    remaining--;
+                });
             }
 
             while (remaining > 0)
                 yield return null;
+
+            audioController?.StopSpinLoop();
 
             // All reels stopped: refresh the readouts from the resolved result.
             UpdateDisplays();
 
             if (result.IsWin)
             {
+                audioController?.PlayWinSound();
                 SetStatus("YOU WIN " + result.Payout, winColor);
                 StartWinPulse();
             }
@@ -234,9 +277,43 @@ namespace SlotGame.UI
             if (next < 0 || next >= config.BetSteps.Count)
                 return;
 
+            audioController?.PlayUIClick();
             betIndex = next;
             UpdateDisplays();
             RefreshControls();
+        }
+
+        /// <summary>Toggles audio mute via the SOUND ON/OFF toggle.</summary>
+        public void ToggleSound()
+        {
+            audioController?.ToggleMuted();
+        }
+
+        public bool SoundMuted => audioController?.IsMuted ?? false;
+
+        /// <summary>
+        /// Briefly swaps the cabinet sprite through the supplied lever frames,
+        /// then restores the idle frame. Runs concurrently with the reel animation
+        /// and never touches the RNG or the resolved <see cref="SpinResult"/>.
+        /// </summary>
+        private IEnumerator LeverPullRoutine()
+        {
+            if (cabinetImage == null)
+                yield break;
+
+            var frames = leverFrames != null ? leverFrames : Array.Empty<Sprite>();
+            if (frames.Length == 0)
+                yield break;
+
+            const float frameDuration = 0.12f;
+            for (int i = 0; i < frames.Length; i++)
+            {
+                cabinetImage.sprite = frames[i];
+                yield return new WaitForSeconds(frameDuration);
+            }
+
+            if (cabinetIdle != null)
+                cabinetImage.sprite = cabinetIdle;
         }
 
         private void RefreshControls()

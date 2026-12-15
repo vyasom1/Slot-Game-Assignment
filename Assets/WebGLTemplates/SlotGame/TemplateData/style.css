@@ -1,0 +1,146 @@
+/* Slot Game WebGL presentation template
+ *
+ * Dark navy page background matching the supplied game background (#171130).
+ * The canvas is centred, keeps its 16:9 aspect ratio, and letterboxes to fit
+ * inside any browser window without white margins, clipping or scrolling.
+ * The footer is restyled dark; only the fullscreen control is retained.
+ */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #171130;   /* dark purple/navy, consistent with the game background */
+  color: #e8eaf2;
+  font-family: Helvetica, Arial, sans-serif;
+}
+
+#unity-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #171130;
+}
+
+/* Canvas: centred, 16:9, never larger than the viewport. Letterboxes on
+   non-16:9 windows; no horizontal scroll, no clipping of the game. */
+#unity-canvas {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  display: block;
+  background: #171130;
+}
+
+/* Loading bar: dark, centred over the canvas. */
+#unity-loading-bar {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 10;
+}
+
+#unity-logo {
+  width: 64px;
+  height: 64px;
+  background: none;
+  margin-bottom: 16px;
+}
+
+#unity-progress-bar-empty {
+  width: 260px;
+  height: 10px;
+  background: #2a2640;
+  border: 1px solid #4a4666;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+#unity-progress-bar-full {
+  width: 0%;
+  height: 100%;
+  background: #f5c542;
+}
+
+/* Warning banner. */
+#unity-warning {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 12px;
+  border-radius: 4px;
+  z-index: 20;
+  color: #111;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* Footer: dark, minimal. Retains only the fullscreen control. */
+#unity-footer {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 15;
+  opacity: 0.6;
+  transition: opacity 0.3s;
+}
+
+#unity-container:hover #unity-footer {
+  opacity: 1;
+}
+
+#unity-fullscreen-button {
+  width: 28px;
+  height: 28px;
+  background: none;
+  border: 1px solid #8a87a8;
+  border-radius: 4px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#unity-fullscreen-button:hover {
+  border-color: #f5c542;
+}
+
+#unity-build-title {
+  display: none;   /* remove the default white footer title presentation */
+}
+
+#unity-logo-title-footer {
+  display: none;
+}
+
+/* Diagnostics icon, if enabled. */
+#diagnostics-icon {
+  position: fixed;
+  bottom: 10px;
+  right: 10px;
+  width: 20px;
+  height: 20px;
+  z-index: 25;
+}
+
+/* Keep pointer input aligned to the centred canvas under any window size. */
+.unity-mobile #unity-container {
+  justify-content: unset;
+  align-items: unset;
+}

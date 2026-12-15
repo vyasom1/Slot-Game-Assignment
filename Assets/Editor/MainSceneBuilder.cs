@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using SlotGame;
+using SlotGame.Audio;
 using SlotGame.UI;
 
 namespace SlotGame.EditorTools
@@ -40,6 +41,16 @@ namespace SlotGame.EditorTools
             ArtFolder + "/slot-symbol4.png"
         };
 
+        // Supplied cabinet frames showing different lever positions (slot-machine1
+        // is the idle cabinet; slot-machine2/3/4 are the pull-and-return frames).
+        private const string CabinetIdlePath = ArtFolder + "/slot-machine1.png";
+        private static readonly string[] LeverFramePaths =
+        {
+            ArtFolder + "/slot-machine2.png",
+            ArtFolder + "/slot-machine3.png",
+            ArtFolder + "/slot-machine4.png"
+        };
+
         // Cabinet artwork metrics (measured from slot-machine1.png, 816x624).
         private const float CabinetWidth = 816f;
         private const float CabinetHeight = 624f;
@@ -69,12 +80,17 @@ namespace SlotGame.EditorTools
 
                 Sprite background = ConfigureSingleSprite(BackgroundPath, 2048);
                 Sprite cabinet = ConfigureSingleSprite(CabinetPath, 1024);
+                Sprite cabinetIdle = ConfigureSingleSprite(CabinetIdlePath, 1024);
                 Sprite popup = ConfigureSingleSprite(PopupPath, 2048);
                 Sprite middleBox = ConfigureSingleSprite(MiddleBoxPath, 1024);
 
                 var symbolSprites = new Sprite[SymbolPaths.Length];
                 for (int i = 0; i < SymbolPaths.Length; i++)
                     symbolSprites[i] = ConfigureSingleSprite(SymbolPaths[i], 256);
+
+                Sprite[] leverSprites = new Sprite[LeverFramePaths.Length];
+                for (int i = 0; i < LeverFramePaths.Length; i++)
+                    leverSprites[i] = ConfigureSingleSprite(LeverFramePaths[i], 1024);
 
                 Sprite[] leftArrow = ConfigureArrowSheet(ArrowLeftPath);
                 Sprite[] rightArrow = ConfigureArrowSheet(ArrowRightPath);
@@ -91,7 +107,7 @@ namespace SlotGame.EditorTools
                     EditorSceneManager.SaveScene(active); // never discard an open scene's changes
 
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-                BuildHierarchy(config, font, background, cabinet, popup, middleBox, leftArrow, rightArrow);
+                BuildHierarchy(config, font, background, cabinet, cabinetIdle, popup, middleBox, leverSprites, leftArrow, rightArrow);
                 EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), ScenePath);
                 AddSceneToBuildSettings();
 
@@ -107,7 +123,8 @@ namespace SlotGame.EditorTools
         // ---------------------------------------------------------------- hierarchy
 
         private static void BuildHierarchy(SlotGameConfig config, Font font, Sprite background, Sprite cabinet,
-            Sprite popup, Sprite middleBox, Sprite[] leftArrow, Sprite[] rightArrow)
+            Sprite cabinetIdle, Sprite popup, Sprite middleBox, Sprite[] leverSprites, Sprite[] leftArrow,
+            Sprite[] rightArrow)
         {
             Vector2 top = new Vector2(0.5f, 1f);
             Vector2 centre = new Vector2(0.5f, 0.5f);
@@ -141,6 +158,11 @@ namespace SlotGame.EditorTools
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
             scaler.matchWidthOrHeight = 0.5f;
             Transform canvasT = canvasGo.transform;
+
+            // Dedicated, DontDestroyOnLoad audio source host (no background music).
+            var audioGo = new GameObject("AudioController", typeof(AudioController));
+            audioGo.transform.SetParent(canvasT, false);
+            AudioController audioController = audioGo.GetComponent<AudioController>();
 
             // Supplied background art (1920x1080, same 16:9 ratio as the canvas).
             RectTransform backgroundRect = CreateRect("Background", canvasT, Vector2.zero, Vector2.one, centre, Vector2.zero, Vector2.zero);
@@ -192,18 +214,15 @@ namespace SlotGame.EditorTools
             Button spinButton = CreateTextButton(spinRt, font, "SPIN", 44, middleBox, SpinColors(),
                 Accent, TextPrimary, Hex("#9096A6"));
 
-            // Compact paytable on the supplied popup panel.
+            // Compact paytable on the supplied popup panel, with internal padding
+            // so the title and all four rows sit fully inside and clear of the edges.
             RectTransform paytablePanel = CreateRect("PaytablePanel", canvasT, centre, centre, centre,
-                new Vector2(RightColumnX, -229f), new Vector2(392f, 198f));
+                new Vector2(RightColumnX, -228f), new Vector2(392f, 224f));
             Image paytableImage = AddImage(paytablePanel, Color.white);
             paytableImage.sprite = popup;
 
-            RectTransform paytableTitle = CreateRect("PaytableTitle", paytablePanel, top, top, top,
-                new Vector2(0f, -10f), new Vector2(392f, 30f));
-            AddText(paytableTitle, font, "PAYTABLE", 20, Accent, TextAnchor.MiddleCenter);
-
-            RectTransform paytableRt = CreateRect("Paytable", paytablePanel, top, top, top,
-                new Vector2(0f, -46f), new Vector2(360f, 140f));
+            RectTransform paytableRt = CreateRect("Paytable", paytablePanel, centre, centre, centre,
+                Vector2.zero, new Vector2(360f, 196f));
             PaytableView paytable = paytableRt.gameObject.AddComponent<PaytableView>();
             paytable.Configure(font, 18, TextPrimary, Accent);
 
@@ -233,7 +252,43 @@ namespace SlotGame.EditorTools
             controllerSo.FindProperty("paytable").objectReferenceValue = paytable;
             controllerSo.FindProperty("statusColor").colorValue = TextPrimary;
             controllerSo.FindProperty("winColor").colorValue = Accent;
+            controllerSo.FindProperty("cabinetImage").objectReferenceValue = cabinetImage;
+            controllerSo.FindProperty("cabinetIdle").objectReferenceValue = cabinetIdle;
+
+            SerializedProperty leverProp = controllerSo.FindProperty("leverFrames");
+            leverProp.arraySize = leverSprites.Length;
+            for (int i = 0; i < leverSprites.Length; i++)
+                leverProp.GetArrayElementAtIndex(i).objectReferenceValue = leverSprites[i];
+
+            controllerSo.FindProperty("audioController").objectReferenceValue = audioController;
             controllerSo.ApplyModifiedPropertiesWithoutUndo();
+
+            // SOUND ON/OFF toggle, placed beside the bet controls.
+            RectTransform soundRt = CreateRect("SoundButton", canvasT, centre, centre, centre,
+                new Vector2(RightColumnX - 42f, 10f), new Vector2(120f, 36f));
+            var soundButton = soundRt.gameObject.AddComponent<Button>();
+            var soundImage = soundRt.gameObject.AddComponent<Image>();
+            soundImage.color = new Color(0.16f, 0.14f, 0.24f);
+            soundImage.raycastTarget = true;
+            soundButton.targetGraphic = soundImage;
+            soundButton.transition = Selectable.Transition.ColorTint;
+            soundButton.colors = new ColorBlock
+            {
+                normalColor = new Color(0.16f, 0.14f, 0.24f),
+                highlightedColor = new Color(0.26f, 0.24f, 0.34f),
+                pressedColor = new Color(0.1f, 0.08f, 0.18f),
+                selectedColor = new Color(0.26f, 0.24f, 0.34f),
+                disabledColor = new Color(0.08f, 0.07f, 0.12f),
+                colorMultiplier = 1f,
+                fadeDuration = 0.08f
+            };
+            var soundLabel = AddText(soundRt, font, controller.SoundMuted ? "SOUND OFF" : "SOUND ON", 13,
+                TextPrimary, TextAnchor.MiddleCenter);
+            soundButton.onClick.AddListener(() =>
+            {
+                controller.ToggleSound();
+                soundLabel.text = controller.SoundMuted ? "SOUND OFF" : "SOUND ON";
+            });
         }
 
         private static Text CreateReadout(Transform parent, Font font, string labelText, Vector2 position)
