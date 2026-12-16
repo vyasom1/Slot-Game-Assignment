@@ -78,7 +78,7 @@ The project includes **27 EditMode tests** under `Assets/Tests/EditMode` coverin
 - Immutable result data and configuration
 - Assembly definition, serialization, and Unity compilation
 
-These tests were verified against the committed rules-layer code. Final Play-mode and WebGL browser checks were not performed in this session due to the Unity Editor licensing gate preventing headless compilation and test execution.
+These tests were re-run through the interactive Unity Editor via MCP: **27/27 passed**, 0 failed. Final Play-mode and WebGL browser checks were not performed (no browser automation available in this session).
 
 ## Project folder structure
 
