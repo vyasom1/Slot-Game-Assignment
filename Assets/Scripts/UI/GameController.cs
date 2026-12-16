@@ -163,8 +163,8 @@ namespace SlotGame.UI
             RefreshControls(); // disable spin, bet controls and reset immediately
             SetStatus(StatusSpinning, statusColor);
 
-            audioController?.PlayUIClick();
-            audioController?.PlaySpinLoop();
+            // Play the requested music once when a valid spin actually starts.
+            audioController?.PlaySpinMusic();
 
             SpinResult result;
             try
@@ -177,7 +177,6 @@ namespace SlotGame.UI
                 spinning = false;
                 RefreshControls();
                 SetStatus(StatusPlaceYourBet, statusColor);
-                audioController?.StopSpinLoop();
                 Debug.LogException(ex, this);
                 return;
             }
@@ -192,9 +191,6 @@ namespace SlotGame.UI
         {
             if (spinning)
                 return;
-
-            audioController?.StopSpinLoop();
-            audioController?.PlayUIClick();
 
             wallet = new Wallet(config.StartingCredits);
             machine = new SlotMachine(config.Symbols, wallet);
@@ -238,24 +234,17 @@ namespace SlotGame.UI
                 remaining++;
                 ReelView reel = reels[i];
                 int index = i;
-                reel.PlaySpin(result.Reels[index], config, index * config.ReelStagger, delegate
-                {
-                    audioController?.PlayStopTick();
-                    remaining--;
-                });
+                reel.PlaySpin(result.Reels[index], config, index * config.ReelStagger, delegate { remaining--; });
             }
 
             while (remaining > 0)
                 yield return null;
-
-            audioController?.StopSpinLoop();
 
             // All reels stopped: refresh the readouts from the resolved result.
             UpdateDisplays();
 
             if (result.IsWin)
             {
-                audioController?.PlayWinSound();
                 SetStatus("YOU WIN " + result.Payout, winColor);
                 StartWinPulse();
             }
@@ -277,7 +266,6 @@ namespace SlotGame.UI
             if (next < 0 || next >= config.BetSteps.Count)
                 return;
 
-            audioController?.PlayUIClick();
             betIndex = next;
             UpdateDisplays();
             RefreshControls();
@@ -291,29 +279,11 @@ namespace SlotGame.UI
 
         public bool SoundMuted => audioController?.IsMuted ?? false;
 
-        /// <summary>
-        /// Briefly swaps the cabinet sprite through the supplied lever frames,
-        /// then restores the idle frame. Runs concurrently with the reel animation
-        /// and never touches the RNG or the resolved <see cref="SpinResult"/>.
-        /// </summary>
+        // Cabinet frame swapping disabled: keep the idle cabinet visible throughout every spin.
+        // The lever is cosmetic and never touches the RNG or the resolved SpinResult.
         private IEnumerator LeverPullRoutine()
         {
-            if (cabinetImage == null)
-                yield break;
-
-            var frames = leverFrames != null ? leverFrames : Array.Empty<Sprite>();
-            if (frames.Length == 0)
-                yield break;
-
-            const float frameDuration = 0.12f;
-            for (int i = 0; i < frames.Length; i++)
-            {
-                cabinetImage.sprite = frames[i];
-                yield return new WaitForSeconds(frameDuration);
-            }
-
-            if (cabinetIdle != null)
-                cabinetImage.sprite = cabinetIdle;
+            yield break;
         }
 
         private void RefreshControls()

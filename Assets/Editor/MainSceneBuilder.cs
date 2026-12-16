@@ -263,9 +263,19 @@ namespace SlotGame.EditorTools
             controllerSo.FindProperty("audioController").objectReferenceValue = audioController;
             controllerSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // SOUND ON/OFF toggle, placed beside the bet controls.
+            // Wire the requested spin music (silent if the clip is absent).
+            var spinMusicClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Sounds/floraphonic-you-win-sequence-1-183948.mp3");
+            if (spinMusicClip != null)
+            {
+                var audioSo = new SerializedObject(audioController);
+                audioSo.FindProperty("spinMusic").objectReferenceValue = spinMusicClip;
+                audioSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // SOUND ON/OFF toggle, top-right with safe margins (clear of SPIN,
+            // paytable, status text and other controls).
             RectTransform soundRt = CreateRect("SoundButton", canvasT, centre, centre, centre,
-                new Vector2(RightColumnX - 42f, 10f), new Vector2(120f, 36f));
+                new Vector2(540f, 340f), new Vector2(110f, 32f));
             var soundButton = soundRt.gameObject.AddComponent<Button>();
             var soundImage = soundRt.gameObject.AddComponent<Image>();
             soundImage.color = new Color(0.16f, 0.14f, 0.24f);
@@ -282,7 +292,9 @@ namespace SlotGame.EditorTools
                 colorMultiplier = 1f,
                 fadeDuration = 0.08f
             };
-            var soundLabel = AddText(soundRt, font, controller.SoundMuted ? "SOUND OFF" : "SOUND ON", 13,
+            RectTransform soundLabelRt = CreateRect("Label", soundRt, Vector2.zero, Vector2.one,
+                new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            var soundLabel = AddText(soundLabelRt, font, controller.SoundMuted ? "SOUND OFF" : "SOUND ON", 13,
                 TextPrimary, TextAnchor.MiddleCenter);
             soundButton.onClick.AddListener(() =>
             {

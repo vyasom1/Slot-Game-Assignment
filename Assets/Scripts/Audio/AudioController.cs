@@ -29,6 +29,11 @@ namespace SlotGame.Audio
         [Tooltip("Quiet click for UI interactions.")]
         [SerializeField] private AudioClip uiClick;
 
+        [Header("Spin music")]
+        [Tooltip("Requested MP3 played once when a valid spin starts.")]
+        [SerializeField] private AudioClip spinMusic;
+        [Range(0f, 1f)] [SerializeField] private float spinMusicVolume = 0.7f;
+
         [Header("Levels")]
         [Range(0f, 1f)] [SerializeField] private float masterVolume = 1f;
         [Range(0f, 1f)] [SerializeField] private float spinLoopVolume = 0.35f;
@@ -106,6 +111,12 @@ namespace SlotGame.Audio
         public void PlayUIClick()
         {
             PlayOneShot(uiClick, uiClickVolume);
+        }
+
+        /// <summary>Plays the requested music once when a valid spin starts. Respects mute; silent if clip missing.</summary>
+        public void PlaySpinMusic()
+        {
+            PlayOneShot(spinMusic, spinMusicVolume);
         }
 
         private void PlayOneShot(AudioClip clip, float volume)
